@@ -33,6 +33,7 @@ jobs:
   iac-validation:
     name: Terraform Validation, Policy Checks & IaC Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout Repository
