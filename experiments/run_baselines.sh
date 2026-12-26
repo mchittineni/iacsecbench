@@ -39,25 +39,26 @@ hr() { printf '=%.0s' {1..76}; printf '\n'; }
 hr
 echo "IaCSecBench baseline execution"
 hr
-echo "python        : $($PYTHON --version 2>&1)"
+echo "python        : $("$PYTHON" --version 2>&1)"
 echo "repeats       : ${REPEATS}"
 echo "validation    : ${VALIDATE}"
 echo "matching level: ${LEVEL}"
 echo
 
 echo "--- [1/4] tool availability ---------------------------------------------"
-$PYTHON -m evaluation.run_baselines --list-tools
+"$PYTHON" -m evaluation.run_baselines --list-tools
 echo
 
 echo "--- [2/4] corpus admissibility ------------------------------------------"
-$PYTHON -m evaluation.corpus --report --mode "${VALIDATE}" --latex \
+"$PYTHON" -m evaluation.corpus --report --mode "${VALIDATE}" --latex \
   --json results/corpus_report.json
 echo
 
 echo "--- [3/4] scanner execution ---------------------------------------------"
-if ! $PYTHON -m evaluation.run_baselines --all --repeats "${REPEATS}" \
-     --validate "${VALIDATE}"; then
-  status=$?
+status=0
+"$PYTHON" -m evaluation.run_baselines --all --repeats "${REPEATS}" \
+     --validate "${VALIDATE}" || status=$?
+if [ "$status" -ne 0 ]; then
   echo
   echo "Baseline execution did not complete (exit ${status})."
   echo "If the corpus is empty, fix the cases -- do not lower the bar." >&2
@@ -66,9 +67,9 @@ fi
 echo
 
 echo "--- [4/4] control-map audit and analysis --------------------------------"
-$PYTHON -m evaluation.normalize --emit-unmapped || true
+"$PYTHON" -m evaluation.normalize --emit-unmapped || true
 echo
-$PYTHON -m evaluation.analyze --level "${LEVEL}"
+"$PYTHON" -m evaluation.analyze --level "${LEVEL}"
 
 hr
 echo "Artefacts"
