@@ -83,6 +83,11 @@ class ToolResult:
         return self.matrix.negatives > 0
 
     @property
+    def precision_estimable(self) -> bool:
+        """Requires predicted positives and a corpus that can expose false positives."""
+        return self.matrix.negatives > 0 and (self.matrix.tp + self.matrix.fp) > 0
+
+    @property
     def mcc_estimable(self) -> bool:
         return self.matrix.positives > 0 and self.matrix.negatives > 0
 
@@ -110,6 +115,9 @@ class ToolResult:
         if not self.specificity_estimable:
             payload["confusion_matrix"]["specificity"] = None
             payload["confusion_matrix"]["balanced_accuracy"] = None
+        if not self.precision_estimable:
+            for metric in ("precision", "precision_ci", "f1"):
+                payload["confusion_matrix"][metric] = None
         if not self.mcc_estimable:
             payload["confusion_matrix"]["mcc"] = None
         return payload
@@ -401,6 +409,14 @@ def main(argv: list[str] | None = None) -> int:
 
     n_positives = sum(1 for c in cases if c.expected == "VIOLATION")
     n_negatives = len(cases) - n_positives
+    scored = [levels[args.level] for t, levels in results.items() if status[t] == "run"]
+    scored_positive_ids = {
+        case_id
+        for r in scored
+        for case_id, outcome in r.outcomes.items()
+        if outcome in {"TP", "FN"}
+    }
+    scored_has_compliant = any(r.matrix.negatives for r in scored)
     comparisons = pairwise_comparisons(results, args.reference, args.level)
     all_pairs = all_pairwise_comparisons(results, status, args.level)
 
@@ -431,9 +447,9 @@ def main(argv: list[str] | None = None) -> int:
             "come from the recorded run."
         )
 
-    if n_negatives == 0:
-        print("\nWARNING: the corpus contains no compliant baseline cases.")
-        print("         Specificity, balanced accuracy and MCC are not estimable.")
+    if not scored_has_compliant:
+        print("\nWARNING: the selected criterion scores no compliant baseline cases.")
+        print("         Precision, specificity, balanced accuracy, F1 and MCC are not estimable.")
         print("         False-positive behaviour cannot be characterised at all.")
 
     print(
@@ -446,12 +462,17 @@ def main(argv: list[str] | None = None) -> int:
             continue
         r = results[tool][args.level]
         m = r.matrix
-        ci = m.recall_ci().as_pct()
+        ci = m.recall_ci()
+        ci_pct = ci.as_pct() if ci is not None else None
+        recall_cell = f"{m.recall * 100:.2f}%" if ci_pct is not None else NOT_ESTIMABLE
+        ci_cell = (
+            f"[{ci_pct.lower:>6.2f}, {ci_pct.upper:>6.2f}]" if ci_pct is not None else NOT_ESTIMABLE
+        )
         lat = r.latency_summary()
         lat_cell = f"{lat['mean_ms']:.1f}±{lat['sd_ms']:.1f}" if lat["mean_ms"] is not None else "-"
         print(
             f"{TOOL_LABELS.get(tool, (tool, ''))[0]:<18} {m.tp:>4} {m.fp:>4} {m.tn:>4} {m.fn:>4}  "
-            f"{m.recall * 100:>7.2f}%  [{ci.lower:>6.2f}, {ci.upper:>6.2f}]  {lat_cell:>14}"
+            f"{recall_cell:>8}  {ci_cell:>20}  {lat_cell:>14}"
         )
 
     for tool, state in sorted(status.items()):
@@ -519,28 +540,27 @@ def main(argv: list[str] | None = None) -> int:
         },
         "pairwise_mcnemar": comparisons,
         "caveats": _caveats(
-            n_negatives, unverified, total_unmapped, total_unmapped_on_missed, control_map
+            scored_has_compliant,
+            unverified,
+            total_unmapped,
+            total_unmapped_on_missed,
+            control_map,
         ),
     }
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    # Trailing newline for the same reason the tables below carry one: without it
-    # the end-of-file-fixer pre-commit hook appends one, every analysis run strips
-    # it again, and the file reads as permanently modified.
-    OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"\nWrote {OUT_JSON.relative_to(ROOT)}")
-
+    # Build and validate every requested output before touching any artefact.
+    # If rendering a table fails, the previous JSON, tables and CSV remain a set.
+    json_content = json.dumps(payload, indent=2) + "\n"
+    tables = {}
+    leaderboard_content = None
     if not args.no_tables:
-        TABLE_DIR.mkdir(parents=True, exist_ok=True)
         tables = {
-            "performance.tex": emit_performance_table(
-                results, status, args.level, len(cases), n_positives, n_negatives
-            ),
+            "performance.tex": emit_performance_table(results, status, args.level),
             "rates.tex": emit_rates_table(results, status, args.level),
             "strictness.tex": emit_strictness_table(results, status),
             "latency.tex": emit_latency_table(results, status, manifest.get("repeats", 1)),
             "mcnemar.tex": emit_mcnemar_table(comparisons, args.reference),
             "allpairs.tex": emit_allpairs_table(all_pairs, args.level),
-            "layers.tex": emit_layer_table(results, status, args.level, n_positives),
+            "layers.tex": emit_layer_table(results, status, args.level, len(scored_positive_ids)),
         }
         malformed = {n: p for n, c in tables.items() if (p := latex_defects(c))}
         if malformed:
@@ -554,6 +574,13 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
+        leaderboard_content = emit_leaderboard_csv(results, status, args.level).rstrip("\n") + "\n"
+
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json_content, encoding="utf-8")
+    print(f"\nWrote {OUT_JSON.relative_to(ROOT)}")
+    if not args.no_tables:
+        TABLE_DIR.mkdir(parents=True, exist_ok=True)
         for name, content in tables.items():
             # Exactly one trailing newline. Several emitters end their line list
             # with "" so that the table is followed by a blank line in the source,
@@ -565,10 +592,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote {len(tables)} LaTeX tables to {TABLE_DIR.relative_to(ROOT)}/")
 
         LEADERBOARD_CSV.parent.mkdir(parents=True, exist_ok=True)
-        LEADERBOARD_CSV.write_text(
-            emit_leaderboard_csv(results, status, args.level).rstrip("\n") + "\n",
-            encoding="utf-8",
-        )
+        assert leaderboard_content is not None
+        LEADERBOARD_CSV.write_text(leaderboard_content, encoding="utf-8")
         print(f"Wrote {LEADERBOARD_CSV.relative_to(ROOT)}")
 
     print("\nCaveats that must accompany these numbers:")
@@ -638,12 +663,12 @@ def emit_leaderboard_csv(
                     str(m.fp),
                     str(m.tn),
                     str(m.fn),
-                    num(m.accuracy * 100),
-                    num(m.precision * 100),
-                    num(m.recall * 100),
-                    num(m.f1 * 100),
+                    num(m.accuracy * 100) if m.total else "",
+                    num(m.precision * 100) if result.precision_estimable else "",
+                    num(m.recall * 100) if m.positives else "",
+                    num(m.f1 * 100) if result.precision_estimable and m.positives else "",
                     num((1 - m.specificity) * 100) if result.specificity_estimable else "",
-                    num((1 - m.recall) * 100),
+                    num((1 - m.recall) * 100) if m.positives else "",
                     num(ci.as_pct().lower) if ci else "",
                     num(ci.as_pct().upper) if ci else "",
                     num(latency["mean_ms"], 1),
@@ -685,7 +710,7 @@ def _scope_caveats(control_map: Any) -> list[str]:
 
 
 def _caveats(
-    n_negatives: int,
+    scored_has_compliant: bool,
     unverified: list[str],
     n_unmapped: int,
     n_unmapped_on_missed: int,
@@ -694,10 +719,10 @@ def _caveats(
     caveats = []
     if control_map is not None:
         caveats.extend(_scope_caveats(control_map))
-    if n_negatives == 0:
+    if not scored_has_compliant:
         caveats.append(
-            "The corpus has no compliant baselines, so no false-positive rate, "
-            "specificity, balanced accuracy or MCC can be reported."
+            "The selected criterion scores no compliant baselines, so no false-positive rate, "
+            "precision, specificity, balanced accuracy, F1 or MCC can be reported."
         )
     if unverified:
         caveats.append(
