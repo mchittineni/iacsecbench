@@ -29,6 +29,13 @@ Releases are published automatically by [`release-please.yml`](.github/workflows
 - **`MINOR` (x.Y.0)** — New corpus cases, new canonical controls, or new rule mappings (`benchmark/**`, `evaluation/control_map.json`).
 - **`MAJOR` (X.0.0)** — Changes to what a reported number means: the control taxonomy, the matching criteria, or the admissibility gate.
 
+## [3.0.2](https://github.com/mchittineni/iacsecbench/compare/v3.0.1...v3.0.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* propagate baseline scanner failure status ([b4c10b3](https://github.com/mchittineni/iacsecbench/commit/b4c10b3ad4a071ae236ede638d8fda9c68dd0881))
+
 ## [3.0.1](https://github.com/mchittineni/iacsecbench/compare/v3.0.0...v3.0.1) (2026-10-27)
 
 
