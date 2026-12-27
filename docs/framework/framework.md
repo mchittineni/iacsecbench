@@ -69,12 +69,16 @@ Regenerate both with:
 experiments/run_baselines.sh
 ```
 
-Two things to know before reading the numbers:
+Three things to know before reading the numbers:
 
 - **The reference implementation does not win.** Layer 1 is a repository-edge
   secret and PII scanner, so on a corpus of cloud misconfigurations it detects
   almost nothing. That is a scope result, not a defect, and it is reported as
   measured rather than adjusted.
+- **Use the scored denominators.** The resource criterion excludes cases without
+  a named resource address. Precision and F1 are not estimable when no compliant
+  case is scored or no positive prediction is made; read `n/e` in tables, `null`
+  in JSON and empty CSV cells as unavailable, not zero.
 - **Latency reflects the host.** Measure it on an idle machine or do not quote it.
 
 ---
