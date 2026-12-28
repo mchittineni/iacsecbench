@@ -107,9 +107,7 @@ def analyze_file(path, language):
 
 
 def gather_files(root, language):
-    extensions = LANGUAGE_EXTENSIONS.get(language, [])
-    if not extensions:
-        return []
+    extensions = LANGUAGE_EXTENSIONS[language]
     return [
         path
         for path in Path(root).rglob("*")
@@ -117,7 +115,7 @@ def gather_files(root, language):
     ]
 
 
-def build_report(target, language, results):
+def build_report(target, language, results, total_files):
     issues = []
     for file_path, findings in results.items():
         for finding in findings:
@@ -127,7 +125,7 @@ def build_report(target, language, results):
     return {
         "target": str(target),
         "language": language,
-        "total_files": len(results),
+        "total_files": total_files,
         "total_issues": total_issues,
         "status": status,
         "issues": issues,
@@ -152,22 +150,31 @@ def parse_args():
         description="Code quality checker for file-level complexity thresholds."
     )
     parser.add_argument("target", nargs="?", default=".", help="Path to analyze.")
-    parser.add_argument("--language", default="python", help="Language to evaluate.")
+    parser.add_argument(
+        "--language",
+        type=str.lower,
+        choices=sorted(LANGUAGE_EXTENSIONS),
+        default="python",
+        help="Language to evaluate.",
+    )
     parser.add_argument("--json", action="store_true", help="Output JSON.")
     parser.add_argument("--output", type=Path, help="Write report to a file.")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not Path(args.target).is_dir():
+        parser.error(f"{args.target} is not a directory")
+    return args
 
 
 def main():
     args = parse_args()
-    language = args.language.lower()
+    language = args.language
     files = gather_files(args.target, language)
     results = {}
     for file_path in files:
         findings = analyze_file(file_path, language)
         if findings:
             results[file_path] = findings
-    report = build_report(args.target, language, results)
+    report = build_report(args.target, language, results, len(files))
     if args.json:
         output = json.dumps(report, indent=2)
     else:

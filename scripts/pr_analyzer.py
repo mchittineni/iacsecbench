@@ -35,17 +35,18 @@ SEVERITY_OVERRIDES = {
 }
 
 
-def git_diff_files(base, head):
-    try:
-        result = subprocess.run(  # nosec B603, B607
-            ["git", "diff", "--name-only", f"{base}...{head}"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    except subprocess.CalledProcessError:
-        return []
+def git_diff_files(base, head, repo_root):
+    """List the files under repo_root that changed, relative to it. Exits with 2 if git fails."""
+    result = subprocess.run(  # nosec B603, B607
+        ["git", "diff", "--name-only", "--relative", f"{base}...{head}"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+    )
+    if result.returncode != 0:
+        print(f"git diff {base}...{head} failed: {result.stderr.strip()}", file=sys.stderr)
+        sys.exit(2)
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
 def scan_file(path):
@@ -152,15 +153,20 @@ def parse_args():
     parser.add_argument("--head", help="Head branch or commit.")
     parser.add_argument("--json", action="store_true", help="Output JSON.")
     parser.add_argument("--output", type=Path, help="Write the report to a file.")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if (args.base is None) != (args.head is None):
+        parser.error("--base and --head must be given together")
+    if not Path(args.target).is_dir():
+        parser.error(f"{args.target} is not a directory")
+    return args
 
 
 def main():
     args = parse_args()
     repo_root = Path(args.target).resolve()
     files = []
-    if args.base and args.head:
-        files = git_diff_files(args.base, args.head)
+    if args.base is not None:
+        files = git_diff_files(args.base, args.head, repo_root)
     else:
         files = [
             str(path.relative_to(repo_root))
