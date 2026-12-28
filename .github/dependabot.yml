@@ -10,19 +10,9 @@ updates:
       - 'dependencies'
       - 'actions'
 
-  # Maintain npm dependencies (JSDoc, ESLint, Prettier, docdash)
-  - package-ecosystem: 'npm'
-    directory: '/'
-    schedule:
-      interval: 'weekly'
-    open-pull-requests-limit: 5
-    labels:
-      - 'dependencies'
-      - 'javascript'
-
-  # Maintain Python dependencies (pipeline requirements)
+  # Maintain Python dependencies (pyproject.toml)
   - package-ecosystem: 'pip'
-    directory: '/pipeline'
+    directory: '/'
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
@@ -30,9 +20,9 @@ updates:
       - 'dependencies'
       - 'python'
 
-  # Maintain Python dependencies (API requirements)
+  # Maintain Python dependencies (experiments/requirements.txt)
   - package-ecosystem: 'pip'
-    directory: '/api'
+    directory: '/experiments'
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
