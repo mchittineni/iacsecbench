@@ -20,7 +20,9 @@ def run(script, *args, cwd=None):
 
 def git(repo, *args):
     identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
-    subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(  # nosec B603, B607
+        ["git", *identity, *args], cwd=repo, check=True, capture_output=True
+    )
 
 
 @pytest.fixture
