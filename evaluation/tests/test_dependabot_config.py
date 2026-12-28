@@ -23,3 +23,23 @@ def test_dependabot_targets_existing_manifests():
     for target, manifest in manifests.items():
         assert (ROOT / target[1].lstrip("/")).is_dir(), target
         assert manifest.is_file(), manifest
+
+
+def test_dependabot_groups_every_update_once():
+    """Keep all updates in one pull request, without proposing any of them twice."""
+    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    groups = config["multi-ecosystem-groups"]
+    assert len(groups) == 1
+    group = next(iter(groups))
+    assert groups[group]["schedule"]["interval"] == "weekly"
+
+    for update in config["updates"]:
+        assert update["multi-ecosystem-group"] == group, update
+        assert update["patterns"] == ["*"], update
+
+    root_pip = next(
+        update
+        for update in config["updates"]
+        if (update["package-ecosystem"], update["directory"]) == ("pip", "/")
+    )
+    assert "experiments/**" in root_pip["exclude-paths"]

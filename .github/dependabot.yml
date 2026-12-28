@@ -1,31 +1,38 @@
 version: 2
+
+# One weekly pull request with every version update, across all ecosystems.
+multi-ecosystem-groups:
+  all-updates:
+    schedule:
+      interval: 'weekly'
+    labels:
+      - 'dependencies'
+
 updates:
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: 'github-actions'
     directory: '/'
-    schedule:
-      interval: 'weekly'
-    open-pull-requests-limit: 5
+    patterns: ['*']
+    multi-ecosystem-group: 'all-updates'
     labels:
-      - 'dependencies'
       - 'actions'
 
   # Maintain Python dependencies (pyproject.toml)
   - package-ecosystem: 'pip'
     directory: '/'
-    schedule:
-      interval: 'weekly'
-    open-pull-requests-limit: 5
+    # The root job also finds experiments/requirements.txt, which has its own
+    # entry below. Without this, each update there is proposed twice.
+    exclude-paths:
+      - 'experiments/**'
+    patterns: ['*']
+    multi-ecosystem-group: 'all-updates'
     labels:
-      - 'dependencies'
       - 'python'
 
   # Maintain Python dependencies (experiments/requirements.txt)
   - package-ecosystem: 'pip'
     directory: '/experiments'
-    schedule:
-      interval: 'weekly'
-    open-pull-requests-limit: 5
+    patterns: ['*']
+    multi-ecosystem-group: 'all-updates'
     labels:
-      - 'dependencies'
       - 'python'
