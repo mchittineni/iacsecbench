@@ -20,8 +20,13 @@ class BenchmarkEngine:
 
         Args:
             target_dir: Absolute or relative path to the target Terraform repository or module.
+
+        Raises:
+            NotADirectoryError: If the target is not an existing directory.
         """
         self.target_dir = os.path.abspath(target_dir)
+        if not os.path.isdir(self.target_dir):
+            raise NotADirectoryError(f"Target is not an existing directory: {self.target_dir}")
 
     def _is_high_entropy_secret(self, value: str) -> bool:
         if len(value) < 20:
@@ -280,6 +285,9 @@ if __name__ == "__main__":
     import sys
 
     target = sys.argv[1] if len(sys.argv) > 1 else "."
-    runner = BenchmarkEngineRunner(target)
+    try:
+        runner = BenchmarkEngineRunner(target)
+    except NotADirectoryError as exc:
+        sys.exit(str(exc))
     results = runner.run_full_evaluation()
     print(json.dumps(results, indent=2))

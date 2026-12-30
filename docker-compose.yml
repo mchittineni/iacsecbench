@@ -15,4 +15,5 @@ services:
     # (experiments/run_baselines.sh) cannot execute here and would report every
     # tool as not_run. The previous command invoked pipeline/run_experiments.py,
     # which left with the application.
-    command: python3 -m evaluation.corpus --report --mode structural
+    entrypoint: ["python3", "-m", "evaluation.corpus"]
+    command: ["--report", "--mode", "structural"]
