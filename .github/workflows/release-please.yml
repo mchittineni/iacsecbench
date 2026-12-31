@@ -39,20 +39,9 @@ jobs:
         run: |
           set -eu
           mkdir -p release-artifacts
-          zip -r "release-artifacts/iacsecbench-${REF_NAME}.zip" \
-            benchmark/ \
-            evaluation/ \
-            experiments/ \
-            infrastructure/ \
-            leaderboard/ \
-            results/ \
-            security_framework/ \
-            pyproject.toml \
-            .checkov.yaml \
-            README.md \
-            CITATION.cff \
-            LICENSE \
-            -x '*/__pycache__/*' '*.pyc' 'infrastructure/.terraform/*'
+          # Package the tracked checkout, including all replication inputs,
+          # without local caches or generated build output.
+          git archive --format=zip --output="release-artifacts/iacsecbench-${REF_NAME}.zip" HEAD
 
       - name: Upload Benchmark Archives to Release
         if: ${{ steps.release.outputs.release_created }}
