@@ -11,12 +11,13 @@ multi-ecosystem-groups:
 updates:
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: 'github-actions'
-    directory: '/'
+    directories:
+      - '/'
+      - '/.github/actions/*'
     patterns: ['*']
     multi-ecosystem-group: 'all-updates'
     labels:
       - 'actions'
-
   # Maintain Python dependencies (pyproject.toml)
   - package-ecosystem: 'pip'
     directory: '/'
@@ -28,7 +29,6 @@ updates:
     multi-ecosystem-group: 'all-updates'
     labels:
       - 'python'
-
   # Maintain Python dependencies (experiments/requirements.txt)
   - package-ecosystem: 'pip'
     directory: '/experiments'
