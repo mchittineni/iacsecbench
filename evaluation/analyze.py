@@ -549,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     # Build and validate every requested output before touching any artefact.
     # If rendering a table fails, the previous JSON, tables and CSV remain a set.
-    json_content = json.dumps(payload, indent=2) + "\n"
+    json_content = json.dumps(_round_json_numbers(payload), indent=2) + "\n"
     tables = {}
     leaderboard_content = None
     if not args.no_tables:
@@ -600,6 +600,22 @@ def main(argv: list[str] | None = None) -> int:
     for caveat in payload["caveats"]:
         print(f"  - {caveat}")
     return 0
+
+
+def _round_json_numbers(value: Any) -> Any:
+    """Round floats to 12 significant digits at JSON write time.
+
+    System math libraries differ in the last digit of math.erfc/math.exp; rounding
+    only the serialized payload keeps analyses reproducible across platforms
+    without changing any calculation in evaluation.stats (issue #149).
+    """
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, dict):
+        return {key: _round_json_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_round_json_numbers(item) for item in value]
+    return value
 
 
 def _csv_field(value: str) -> str:
