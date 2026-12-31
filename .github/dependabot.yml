@@ -18,6 +18,7 @@ updates:
     multi-ecosystem-group: 'all-updates'
     labels:
       - 'actions'
+
   # Maintain Python dependencies (pyproject.toml)
   - package-ecosystem: 'pip'
     directory: '/'
@@ -29,6 +30,7 @@ updates:
     multi-ecosystem-group: 'all-updates'
     labels:
       - 'python'
+
   # Maintain Python dependencies (experiments/requirements.txt)
   - package-ecosystem: 'pip'
     directory: '/experiments'
