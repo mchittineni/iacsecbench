@@ -26,14 +26,19 @@ def test_dependabot_targets_existing_manifests():
 
 
 def test_dependabot_groups_every_update_once():
-    """Keep all updates in one pull request, without proposing any of them twice."""
+    """Group every update, without proposing any of them twice."""
     config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
     groups = config["multi-ecosystem-groups"]
     assert len(groups) == 1
     group = next(iter(groups))
-    assert groups[group]["schedule"]["interval"] == "weekly"
+    assert groups[group]["schedule"]["interval"] == "monthly"
 
-    for update in config["updates"]:
+    actions, *python = config["updates"]
+    assert actions["package-ecosystem"] == "github-actions"
+    assert actions["schedule"]["interval"] == "semiannually"
+    assert actions["groups"]["actions"]["patterns"] == ["*"]
+
+    for update in python:
         assert update["multi-ecosystem-group"] == group, update
         assert update["patterns"] == ["*"], update
 
