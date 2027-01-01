@@ -131,3 +131,20 @@ def test_render_failure_keeps_previous_outputs(output_paths, monkeypatch, failur
             analyze.main(["--level", "resource"])
     assert {path: path.read_bytes() for path in files} == before
     assert list(output_paths["tables"].iterdir()) == [files[-1]]
+
+
+def test_json_rounding_ignores_last_digit_drift():
+    """Two values differing only in the last digit serialize identically (issue #149)."""
+    a = 1.3785655170023446e-06
+    b = 1.3785655170023448e-06
+    assert a != b
+    assert analyze._round_json_numbers(a) == analyze._round_json_numbers(b)
+    assert json.dumps(analyze._round_json_numbers({"p": a})) == json.dumps(
+        analyze._round_json_numbers({"p": b})
+    )
+    assert analyze._round_json_numbers(a) == float(f"{a:.12g}")
+
+
+def test_json_rounding_preserves_non_float_values():
+    payload = {"count": 28, "flag": True, "missing": None, "name": "checkov", "nested": [1, 2.5]}
+    assert analyze._round_json_numbers(payload) == payload
