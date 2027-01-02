@@ -9,7 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_dependabot_targets_existing_manifests():
     """Catch removed directories and missing jobs when dependencies move."""
-    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    config = yaml.safe_load(
+            (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+    )
     updates = config["updates"]
     manifests = {
         ("github-actions", "/"): ROOT / ".github/workflows/ci.yml",
@@ -31,7 +33,9 @@ def test_dependabot_targets_existing_manifests():
 
 def test_dependabot_groups_every_update_once():
     """Group every update, without proposing any of them twice."""
-    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    config = yaml.safe_load(
+            (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+    )
     groups = config["multi-ecosystem-groups"]
     assert len(groups) == 1
     group = next(iter(groups))
