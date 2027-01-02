@@ -15,7 +15,8 @@ def test_dependabot_targets_existing_manifests():
     updates = config["updates"]
     manifests = {
         ("github-actions", "/"): ROOT / ".github/workflows/ci.yml",
-        ("github-actions", "/.github/actions/*"): ROOT / ".github/actions/setup-pipeline/action.yml",
+        ("github-actions", "/.github/actions/*"): ROOT
+        / ".github/actions/setup-pipeline/action.yml",
         ("pip", "/"): ROOT / "pyproject.toml",
         ("pip", "/experiments"): ROOT / "experiments/requirements.txt",
     }
