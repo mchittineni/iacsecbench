@@ -352,8 +352,6 @@ def run_tool_on_case(
     out_path = out_dir / f"{safe_id}.json"
 
     latencies: list[float] = []
-    last_stdout = ""
-    last_stderr = ""
     exit_code: int | None = None
 
     with tempfile.TemporaryDirectory(prefix=f"iacsb-run-{safe_id}-") as tmp:
@@ -392,30 +390,32 @@ def run_tool_on_case(
                     latency_ms=latencies,
                 )
             latencies.append((time.perf_counter() - started) * 1000.0)
-            last_stdout, last_stderr = proc.stdout, proc.stderr
             exit_code = proc.returncode
-
-    if exit_code not in spec.ok_exit_codes:
-        return CaseRun(
-            case_id=case_id,
-            tool=spec.name,
-            status="error",
-            exit_code=exit_code,
-            latency_ms=latencies,
-            stderr=(last_stderr or last_stdout).strip()[:1000],
-        )
-
-    try:
-        parsed = json.loads(last_stdout) if last_stdout.strip() else {}
-    except json.JSONDecodeError:
-        return CaseRun(
-            case_id=case_id,
-            tool=spec.name,
-            status="error",
-            exit_code=exit_code,
-            latency_ms=latencies,
-            stderr=f"output was not valid JSON: {last_stdout.strip()[:400]}",
-        )
+            # A later successful repeat must not conceal a failed measurement.
+            error = ""
+            if exit_code not in spec.ok_exit_codes:
+                error = proc.stderr.strip() or proc.stdout.strip() or f"exit code {exit_code}"
+            elif not proc.stdout.strip():
+                error = f"empty stdout: {proc.stderr.strip()}"
+            else:
+                try:
+                    parsed = json.loads(proc.stdout)
+                except json.JSONDecodeError:
+                    error = (
+                        f"output was not valid JSON: {proc.stderr.strip() or proc.stdout.strip()}"
+                    )
+                else:
+                    if parsed is None:
+                        error = f"null JSON report: {proc.stderr.strip()}"
+            if error:
+                return CaseRun(
+                    case_id=case_id,
+                    tool=spec.name,
+                    status="error",
+                    exit_code=exit_code,
+                    latency_ms=latencies,
+                    stderr=error[:1000],
+                )
 
     out_path.write_text(json.dumps(parsed, indent=2), encoding="utf-8")
     return CaseRun(

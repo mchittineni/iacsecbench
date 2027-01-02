@@ -128,14 +128,19 @@ class ToolResult:
 # --------------------------------------------------------------------------- #
 
 
-def _load_raw(tool: str, case_id: str) -> Any | None:
+class RawReportError(Exception):
+    """A successful run must have readable scanner output."""
+
+
+def _load_raw(tool: str, case_id: str) -> Any:
     path = RAW_DIR / tool / f"{case_id.replace('/', '__')}.json"
-    if not path.is_file():
-        return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return None
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RawReportError(f"{tool} case {case_id}: cannot read {path}: {exc}") from exc
+    if report is None:
+        raise RawReportError(f"{tool} case {case_id}: null report at {path}")
+    return report
 
 
 def aggregate(
@@ -402,7 +407,11 @@ def main(argv: list[str] | None = None) -> int:
         print("The manifest references no cases that are currently loadable.")
         return 2
 
-    results, status = aggregate(cases, manifest, control_map)
+    try:
+        results, status = aggregate(cases, manifest, control_map)
+    except RawReportError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if not any(s == "run" for s in status.values()):
         print("No tool produced usable output; nothing to analyse.")
         return 2
