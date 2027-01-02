@@ -29,6 +29,14 @@ Releases are published automatically by [`release-please.yml`](.github/workflows
 - **`MINOR` (x.Y.0)** — New corpus cases, new canonical controls, or new rule mappings (`benchmark/**`, `evaluation/control_map.json`).
 - **`MAJOR` (X.0.0)** — Changes to what a reported number means: the control taxonomy, the matching criteria, or the admissibility gate.
 
+## [3.0.8](https://github.com/mchittineni/iacsecbench/compare/v3.0.7...v3.0.8) (2027-01-02)
+
+
+### Bug Fixes
+
+* **evaluation:** reject missing scanner output before scoring ([e2d0065](https://github.com/mchittineni/iacsecbench/commit/e2d0065fcf1b4c6f15221eac6a9170c8752924a5))
+* **evaluation:** stop scoring missing scanner reports as clean scans ([#157](https://github.com/mchittineni/iacsecbench/issues/157)) ([e2d0065](https://github.com/mchittineni/iacsecbench/commit/e2d0065fcf1b4c6f15221eac6a9170c8752924a5))
+
 ## [3.0.7](https://github.com/mchittineni/iacsecbench/compare/v3.0.6...v3.0.7) (2026-12-31)
 
 
